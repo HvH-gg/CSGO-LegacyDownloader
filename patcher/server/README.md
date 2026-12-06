@@ -13,7 +13,9 @@ It is a drop-in companion to the
 you do not need the downloader or the client patcher to use it.
 
 Original game files are never modified on disk — the fix is applied in memory
-when the server loads, and the plugin removes itself cleanly on unload.
+when the server loads. On Windows, restart the server to unload a plugin whose
+parser guard was installed; Metamod cannot unload that code while the engine
+vtable points into it.
 
 ## What it fixes
 
@@ -39,8 +41,9 @@ bytes = tag + len + 16×4), so an over-long event mask takes the parser's own
 reject path and the engine drops the message. That cap value differs from build
 to build (`0x3FFFC`, `0x7FFFC`, `0xFFFFC` were all observed), so the plugin
 matches the cap *family* (`0x000?FFFC`) rather than one fixed number and requires
-a single unambiguous match before it rewrites anything. Both leave a legitimate
-client untouched; neither adds code on a hot path.
+a single unambiguous match before it rewrites anything. Both leave the normal packed
+message untouched; neither adds code on a hot path. The Linux limit can reject
+valid unpacked or mixed encodings with at most 16 words.
 
 ## Compatibility
 
@@ -85,7 +88,7 @@ meta list
 unrecognised build).
 
 To remove it, delete `addons/metamod/legacyfix.vdf` (and the `addons/legacyfix/`
-folder) and restart, or `meta unload` it live.
+folder) and restart. Windows refuses `meta unload` while its parser guard is installed.
 
 ## Build from source
 

@@ -3,6 +3,12 @@
 #include "patch/registry.h"
 #include "sys/log.h"
 
+#include <cstdio>
+
+namespace {
+bool parser_guard_installed = false;
+}
+
 VulnPatchPlugin g_VulnPatchPlugin;
 PLUGIN_EXPOSE(VulnPatchPlugin, g_VulnPatchPlugin);
 
@@ -15,6 +21,9 @@ bool VulnPatchPlugin::Load(PluginId id, ISmmAPI* ismm, char* error, size_t maxle
     // safe to load on any server.
     csgopatch::PatchRegistry registry = csgopatch::PatchRegistry::with_server_patches();
     const csgopatch::ApplySummary summary = registry.apply_all();
+#if defined(_WIN32)
+    parser_guard_installed = summary.applied > 0 || summary.already > 0;
+#endif
 
     csgopatch::Log::info("server vuln patch: %d applied, %d already, %d n/a, %d failed",
                          summary.applied, summary.already, summary.not_applicable, summary.failed);
@@ -33,8 +42,15 @@ bool VulnPatchPlugin::Load(PluginId id, ISmmAPI* ismm, char* error, size_t maxle
 }
 
 bool VulnPatchPlugin::Unload(char* error, size_t maxlen) {
-    // The patches are one-shot, in-place edits to the engine image; there is
-    // nothing to unwind on unload.
+#if defined(_WIN32)
+    // The engine vtable still points at read_from_buffer_guard in this DLL.
+    // Metamod must keep the DLL mapped until the server exits.
+    if (parser_guard_installed) {
+        if (error != nullptr && maxlen > 0)
+            std::snprintf(error, maxlen, "restart the server to remove legacyfix safely");
+        return false;
+    }
+#endif
     if (error != nullptr && maxlen > 0) error[0] = '\0';
     return true;
 }

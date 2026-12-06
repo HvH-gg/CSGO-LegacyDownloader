@@ -155,7 +155,8 @@ if (-not $FileList) {
     }
 
     if (-not $patcherInstalled) {
-        Write-Host "Security patcher not available; start.bat will run the game unpatched." -ForegroundColor Yellow
+        Write-Host "Security patcher not available. Refusing to create an unpatched launcher." -ForegroundColor Red
+        exit 1
     }
 }
 
@@ -164,11 +165,7 @@ if (-not $FileList) {
 #      and adds -steam -insecure itself); otherwise it starts csgo.exe directly.
 if (-not $FileList) {
     Set-Content -LiteralPath (Join-Path $Path "steam_appid.txt") -Value "730" -Encoding ascii
-    $startLine = if ($patcherInstalled) {
-        "start """" ""%~dp0csgo-patched-launcher.exe"" -novid %*"
-    } else {
-        "start """" ""%~dp0csgo.exe"" -steam -insecure -novid %*"
-    }
+    $startLine = "start """" ""%~dp0csgo-patched-launcher.exe"" -novid %*"
     Set-Content -LiteralPath (Join-Path $Path "start.bat") -Encoding ascii -Value @(
         "@echo off",
         "rem Steam has to be running. -insecure: never start this build without it.",

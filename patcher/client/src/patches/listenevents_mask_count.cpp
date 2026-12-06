@@ -16,7 +16,7 @@ namespace {
 //  Target (both platforms)
 // ---------------------------------------------------------------------------
 //  engine (engine.dll on Windows, the dedicated-server engine .so on Linux).
-//  CCLCMsg_ListenEvents carries the client's event subscription as a packed
+//  CCLCMsg_ListenEvents carries the client's event subscription as a
 //  repeated fixed32 field. Whoever *receives* the message (the server) copies
 //  event_mask_size() words into a CBitVec<MAX_EVENT_NUMBER> — 512 bits = 16
 //  words — with no clamp on the count, so a crafted message overflows the fixed
@@ -119,8 +119,9 @@ ApplyResult apply_platform() {
 //      ja   <reject: returns 0>
 //  The cap differs by engine variant: the dedicated-server engine.so (the one
 //  srcds actually loads) uses 0xFFFFC, while engine_client.so / engine_ds_client.so
-//  use 0x3FFFC. A legitimate CCLCMsg_ListenEvents is a single packed field:
-//  tag(1) + len(1) + 16*4 = 66 bytes at most. We match the cap family (…FFFC)
+//  use 0x3FFFC. Packed 16-word encoding uses 66 bytes. Every encoding of 17 words
+//  needs at least 70 bytes, so 66 is a conservative safety bound. It can
+//  reject valid unpacked or mixed encodings with at most 16 words. We match the cap family (…FFFC)
 //  rather than one fixed value and tighten that immediate to 66, so an oversized
 //  event mask takes the parser's own reject path (return 0) and the engine drops
 //  the message before it is handled. No field offset is written and no code is

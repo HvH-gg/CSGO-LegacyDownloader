@@ -117,7 +117,8 @@ real maximum (66 bytes = tag + len + 16×4), so an over-long event mask takes th
 parser's own reject path and the engine drops the message. The cap value varies
 by build (`0x3FFFC` / `0x7FFFC` / `0xFFFFC` observed), so the patch matches the
 cap *family* (`0x000?FFFC`) and requires a single unambiguous match. Both leave a
-legitimate client untouched; neither adds code on a hot path.
+normal packed message untouched; neither adds code on a hot path. The Linux
+limit can reject valid unpacked or mixed encodings with at most 16 words.
 
 ### Building and installing the plugin
 
@@ -166,9 +167,9 @@ All four shipped builds (2016 / 2018 / 2019 / 2020) are validated:
   byte flipped (the `jge` → `jae` condition) is confirmed present on all four builds.
 - `decalprecache-count-clamp`: one constructor signature matches **exactly once** in
   every `engine.dll` and yields the `CNetworkStringTable` vtable; on all four builds
-  slot 1 holds the `GetNumStrings` stub (`8B 41 08 C3`, count at `[this+8]`) and
-  slot 2 the `GetTableName` stub (`8B 41 04 C3`, name at `[this+4]`), so the object
-  layout the guard relies on is build-independent and no per-build signature is needed.
+  slot 2 is `GetTableName`, slot 3 is `GetTableId` (`8B 41 04 C3`),
+  and slot 4 is `GetNumStrings`. The guard calls the original accessors.
+  The constructor signature and table-id stub validate the layout before patching.
 - `celt-version-negative-index`: the codec `Init` (`cmp eax,4; jge` followed by
   `mov [esi+0x10],eax; lea eax,[eax+eax*2]`) is byte-identical in the
   `vaudio_celt.dll` of 2016 / 2018 / 2019 / 2020 / 2023 and matches **exactly once**

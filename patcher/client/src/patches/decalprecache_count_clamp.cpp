@@ -32,10 +32,9 @@ namespace {
 //  decalprecache table only, it never reports more than 512. Every index then
 //  stays inside the array. All other tables are returned verbatim.
 //
-//  Object layout (identical across all shipped builds, verified from the two
-//  trivial accessor stubs in the vtable):
-//      [this+4] const char*  table name   (GetTableName: 8B 41 04 C3)
-//      [this+8] int          num strings  (GetNumStrings: 8B 41 08 C3)
+//  INetworkStringTable virtual order on x86 MSVC: slots 0/1 are the
+//  destructor, slot 2 is GetTableName, slot 3 is GetTableId, and slot 4 is
+//  GetNumStrings. The first object dword after the vptr is the table id.
 // ---------------------------------------------------------------------------
 
 // CNetworkStringTable constructor, where the vtable pointer is stored:
@@ -47,25 +46,22 @@ namespace {
 constexpr std::string_view kCtorSignature = "8B 45 18 C7 06 ?? ?? ?? ?? C7 46";
 constexpr std::size_t kVtablePtrImmOffset = 5;  // imm32 (vtable VA) after C7 06
 
-// GetNumStrings is vtable slot 1 (byte offset +4). We verify it still points at
-// the known `mov eax,[ecx+8]; ret` stub before swapping, so a changed build or
-// an already-patched table is left untouched.
-constexpr std::size_t kGetNumStringsSlotOffset = 4;
-constexpr std::uint8_t kGetNumStringsStub[4] = {0x8B, 0x41, 0x08, 0xC3};
-
-constexpr std::size_t kTableNameFieldOffset = 4;  // [this+4] -> const char*
-constexpr std::size_t kNumStringsFieldOffset = 8;  // [this+8] -> int
+constexpr std::size_t kGetTableNameSlot = 2;
+constexpr std::size_t kGetTableIdSlot = 3;
+constexpr std::size_t kGetNumStringsSlot = 4;
+constexpr std::uint8_t kGetTableIdStub[4] = {0x8B, 0x41, 0x04, 0xC3};
 constexpr int         kMaxDecalPrecache = 512;     // fixed client decal array size
 
 using GetNumStringsFn = int(__thiscall*)(void* self);
+using GetTableNameFn = const char*(__thiscall*)(void* self);
 GetNumStringsFn g_original_getnumstrings = nullptr;
+GetTableNameFn g_original_gettablename = nullptr;
 
 // __thiscall (self in ECX) emulated via __fastcall; EDX is unused by the callee.
 int __fastcall getnumstrings_guard(void* self, void* /*edx*/) {
     const int count = g_original_getnumstrings(self);
     if (count <= kMaxDecalPrecache) return count;
-    const auto* object = reinterpret_cast<const std::uint8_t*>(self);
-    const char* name = *reinterpret_cast<const char* const*>(object + kTableNameFieldOffset);
+    const char* name = g_original_gettablename(self);
     if (name && _stricmp(name, "decalprecache") == 0) {
         return kMaxDecalPrecache;  // cap the one table whose array is fixed at 512
     }
@@ -106,25 +102,29 @@ public:
 
         // Read the relocated vtable address out of the constructor's mov imm32.
         auto* vtable = *reinterpret_cast<std::uint8_t**>(hits.front() + kVtablePtrImmOffset);
-        if (!within(engine, vtable, kGetNumStringsSlotOffset + sizeof(void*))) {
+        if (!within(engine, vtable, (kGetNumStringsSlot + 1) * sizeof(void*))) {
             return ApplyResult::not_applicable("vtable address outside engine image");
         }
 
-        std::uint8_t** slot =
-            reinterpret_cast<std::uint8_t**>(vtable + kGetNumStringsSlotOffset);
+        auto** methods = reinterpret_cast<std::uint8_t**>(vtable);
+        std::uint8_t** slot = methods + kGetNumStringsSlot;
         std::uint8_t* current = *slot;
         auto* guard = reinterpret_cast<std::uint8_t*>(&getnumstrings_guard);
 
         if (current == guard) {
             return ApplyResult::already("GetNumStrings already redirected to guard");
         }
-        // Verify the slot still holds the known accessor stub before swapping.
-        if (!within(engine, current, sizeof(kGetNumStringsStub)) ||
-            std::memcmp(current, kGetNumStringsStub, sizeof(kGetNumStringsStub)) != 0) {
-            return ApplyResult::not_applicable("GetNumStrings slot not the expected stub; left untouched");
+        // The known GetTableId stub anchors the interface layout. Both target
+        // methods must be code in this engine image before we redirect a slot.
+        if (!within(engine, methods[kGetTableIdSlot], sizeof(kGetTableIdStub)) ||
+            std::memcmp(methods[kGetTableIdSlot], kGetTableIdStub, sizeof(kGetTableIdStub)) != 0 ||
+            !within(engine, methods[kGetTableNameSlot], 1) ||
+            !within(engine, current, 1) || current == methods[kGetTableNameSlot]) {
+            return ApplyResult::not_applicable("string-table vtable layout not recognised");
         }
 
         g_original_getnumstrings = reinterpret_cast<GetNumStringsFn>(current);
+        g_original_gettablename = reinterpret_cast<GetTableNameFn>(methods[kGetTableNameSlot]);
         if (!write_code(slot, &guard, sizeof(guard))) {
             return ApplyResult::failed("failed to rewrite GetNumStrings vtable slot");
         }
