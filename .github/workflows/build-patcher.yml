@@ -33,6 +33,10 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item patcher/build/Release/csgo-patcher.dll          dist/
           Copy-Item patcher/build/Release/csgo-patched-launcher.exe dist/
+          # Patch-only bundle for game folders installed without download-game.ps1.
+          New-Item -ItemType Directory -Force pkg-client | Out-Null
+          Copy-Item dist/csgo-patcher.dll, dist/csgo-patched-launcher.exe, patcher/client/INSTALL.txt pkg-client/
+          Compress-Archive -Path pkg-client/* -DestinationPath dist/csgo-patcher.zip -Force
           Get-ChildItem dist
 
       - name: Upload build artifacts
@@ -48,6 +52,7 @@ jobs:
           files: |
             dist/csgo-patcher.dll
             dist/csgo-patched-launcher.exe
+            dist/csgo-patcher.zip
 
   # ---------------------------------------------------------------------------
   # Server plugin: the same runtime fixes as a Metamod:Source plugin for existing

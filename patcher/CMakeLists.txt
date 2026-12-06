@@ -29,6 +29,7 @@ add_library(csgo-patcher SHARED
     client/src/patches/mdl_studiohdr2_oob.cpp
     client/src/patches/classinfo_negative_index.cpp
     client/src/patches/decalprecache_count_clamp.cpp
+    client/src/patches/celt_version_negative_index.cpp
     client/src/patches/listenevents_mask_count.cpp
     client/src/dllmain.cpp
 )

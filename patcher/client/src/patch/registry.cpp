@@ -7,6 +7,7 @@
 // (LEGACYFIX_SERVER_PLUGIN). They target the Windows client; _WIN32 alone can't
 // tell the Windows plugin build apart from the Windows client build.
 #if !defined(LEGACYFIX_SERVER_PLUGIN)
+#include "patches/celt_version_negative_index.h"
 #include "patches/challenge_key_overflow.h"
 #include "patches/classinfo_negative_index.h"
 #include "patches/decalprecache_count_clamp.h"
@@ -27,6 +28,7 @@ PatchRegistry PatchRegistry::with_builtin_patches() {
     registry.add(make_mdl_studiohdr2_oob_patch());
     registry.add(make_classinfo_negative_index_patch());
     registry.add(make_decalprecache_count_clamp_patch());
+    registry.add(make_celt_version_negative_index_patch());
     // Also covers a listen server hosted from inside the client's engine.
     registry.add(make_listenevents_mask_count_patch());
 #endif

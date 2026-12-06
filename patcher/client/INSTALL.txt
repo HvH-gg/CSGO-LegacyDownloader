@@ -1,0 +1,21 @@
+CS:GO legacy security patcher
+=============================
+
+For a CS:GO legacy game folder you already have (2016, 2018, 2019, 2020 or 2023).
+
+1. Put csgo-patcher.dll and csgo-patched-launcher.exe into the game folder,
+   next to csgo.exe.
+2. Start Steam.
+3. Start the game with csgo-patched-launcher.exe, not csgo.exe.
+   The launcher adds -steam -insecure itself and passes on any other options,
+   for example: csgo-patched-launcher.exe -novid
+
+Starting csgo.exe directly, or through Steam, runs the game without the patches.
+
+csgo-patcher.log next to csgo.exe lists every patch after a start:
+  Applied         the fix is active
+  AlreadyApplied  the fix was already in place
+  NotApplicable   this build does not have the bug, or its files differ from the
+                  known builds; nothing was changed
+
+Details: https://github.com/HvH-gg/CSGO-LegacyDownloader/blob/master/patcher/README.md

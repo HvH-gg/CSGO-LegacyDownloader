@@ -19,6 +19,7 @@ Original game files are never modified on disk — all fixes are applied in memo
 | `mdl-studiohdr2-oob` | `studiohdr2index` read from a downloaded `.mdl` and used as an unchecked write offset (`CMDLCache::ReadMDLFile` in `datacache.dll`) → out-of-bounds write from a malicious server (Synacktiv disclosure). | server → client | **Implemented, signature-validated against the 2016 / 2018 / 2019 / 2020 `datacache.dll`.** |
 | `classinfo-negative-index` | `SVCMsg_ClassInfo` class id checked against the class count with a **signed** upper bound only (`CBaseClient::SVCMsg_ClassInfo`) → a negative id slips through and is used as `classArray + 16*id` → out-of-bounds write from a malicious server. | server → client | **Implemented, signature-validated against the 2016 / 2018 / 2019 / 2020 `engine.dll`.** |
 | `decalprecache-count-clamp` | `decalprecache` string-table count (`CNetworkStringTable::GetNumStrings`) is unbounded, but the client decal array it indexes is a fixed 512 entries → a table with more than 512 entries writes out of bounds from a malicious server. | server → client | **Implemented, signature-validated against the 2016 / 2018 / 2019 / 2020 `engine.dll`.** |
+| `celt-version-negative-index` | The CELT voice codec (`vaudio_celt.dll`) uses the `svc_VoiceInit` version as an index into its mode table, bounded with a **signed** `version < 4` only → a negative version reads a mode entry from before the table, and its frame size drives a stack overflow in the client (community report: ivg, kinija, mad, wizardballs). | server → client | **Implemented, signature-validated and load-tested against the 2016 / 2018 / 2019 / 2020 / 2023 `vaudio_celt.dll`.** |
 
 ### Deliberately deferred
 
@@ -79,6 +80,16 @@ negative id slips through and writes before the array. The fix flips that one
 The decal array is fixed at 512 but the index is bounded only by the table's
 `GetNumStrings()`. The fix guards that accessor so the `decalprecache` table
 never reports more than 512; other tables are returned unchanged.
+
+## How the CELT voice fix works
+
+The codec's `Init` compares the server's version with a signed `jge` against 4.
+The fix flips it to an unsigned `jae`, so a negative version takes the codec's
+existing init-failure path, the same as a version of 4 or more. Versions 0..3 are
+unaffected. The engine maps `vaudio_celt.dll` only when a server sends
+`svc_VoiceInit` and may unload it again, so the patcher loads it from the
+engine's `bin` folder itself (the engine later gets the same module) and pins it,
+which keeps the fixed code in memory for the whole session.
 
 ## Server plugin
 
@@ -158,6 +169,13 @@ All four shipped builds (2016 / 2018 / 2019 / 2020) are validated:
   slot 1 holds the `GetNumStrings` stub (`8B 41 08 C3`, count at `[this+8]`) and
   slot 2 the `GetTableName` stub (`8B 41 04 C3`, name at `[this+4]`), so the object
   layout the guard relies on is build-independent and no per-build signature is needed.
+- `celt-version-negative-index`: the codec `Init` (`cmp eax,4; jge` followed by
+  `mov [esi+0x10],eax; lea eax,[eax+eax*2]`) is byte-identical in the
+  `vaudio_celt.dll` of 2016 / 2018 / 2019 / 2020 / 2023 and matches **exactly once**
+  in each. Load test with each build's `vaudio_celt.dll` + `tier0.dll`: the patch
+  applies, the engine-style `LoadLibraryEx` returns the same handle, the module stays
+  mapped after repeated `FreeLibrary`, and the byte reads `jae`. On the community's
+  already-patched DLL it reports `AlreadyApplied`.
 - `listenevents-mask-count` (server plugin): the message's parser is located by
   RTTI on both platforms — the MSVC type-descriptor name on Windows, the Itanium
   `type_info` name on Linux — each resolving to **exactly one** message vtable.
@@ -201,7 +219,7 @@ Outputs:
 The build is **not** committed to the repository. The
 [`Build patcher`](../.github/workflows/build-patcher.yml) workflow compiles both
 files and attaches them to the GitHub release of each version tag (e.g.
-`git tag v1.3.0 && git push origin v1.3.0`); it can also be run manually to build
+`git tag v1.4.0 && git push origin v1.4.0`); it can also be run manually to build
 and keep the artifacts on the run without a release. `download-game.ps1` fetches
 them from the newest release that carries them when they are not already present
 next to the script or in a local build, so a plain checkout still installs the
@@ -209,7 +227,9 @@ patcher.
 
 ## Installing into a downloaded build
 
-`download-game.ps1` does this automatically. To do it by hand: copy both files into
+`download-game.ps1` does this automatically. For a game folder installed any other
+way, each release carries `csgo-patcher.zip` with both files and an `INSTALL.txt`.
+To do it by hand: copy both files into
 the game folder (next to `csgo.exe`) and start the game with
 `csgo-patched-launcher.exe` instead of `csgo.exe`. The launcher forwards any extra
 arguments to the game and always adds `-steam -insecure`. It writes a

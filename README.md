@@ -1,6 +1,6 @@
 ![Copyright ev0lve Digital](https://img.shields.io/badge/Copyright-ev0lve%20Digital-blue) ![GitHub License](https://img.shields.io/github/license/HvH-gg/CSGO-LegacyDownloader) ![Issues](https://img.shields.io/github/issues/HvH-gg/CSGO-LegacyDownloader) ![Stars](https://img.shields.io/github/stars/HvH-gg/CSGO-LegacyDownloader)
 
-# [HvH.gg](https://hvh.gg) CSGO Legacy Downloader (1.3.0)
+# [HvH.gg](https://hvh.gg) CSGO Legacy Downloader (1.4.0)
 
 The CSGO Legacy Downloader lets you download and run the old CS:GO builds the legacy HvH scene still plays on. All files come straight from Steam, so no downloads from shady thirdparty sites are required.
 
@@ -17,6 +17,7 @@ The CSGO Legacy Downloader lets you download and run the old CS:GO builds the le
 # Versions
 | Version | Build | Build date |
 |---|---|---|
+| CS:GO 2023 | 1.38.8.1 | Oct 12 2023 |
 | CS:GO 2020 | 1.37.6.4 | Aug 17 2020 |
 | CS:GO 2019 | 1.37.3.1 | Dec 06 2019 |
 | CS:GO 2018 | 1.36.2.9 | Mar 07 2018 |
@@ -25,6 +26,7 @@ The CSGO Legacy Downloader lets you download and run the old CS:GO builds the le
 # Requirements
 **Game (Windows)**
 - A Steam account: the game's Windows files are not available without a login
+- For CS:GO 2023: [Counter-Strike: Global Offensive](https://store.steampowered.com/app/4465480/) (free) in that account's library, else Steam refuses the Windows files
 - Steam running when you start the game
 
 **Server (Linux)**
@@ -51,6 +53,8 @@ It gets the scripts into `.CSGO-LegacyDownloader` and starts the downloader (ste
 5. Start the game with `start.bat` in the folder you chose
 
 `start.bat` starts the game with `-insecure`. Never start an old build without it.
+
+**Already have the game?** Get `csgo-patcher.zip` from the [latest release](https://github.com/HvH-gg/CSGO-LegacyDownloader/releases/latest), put both files next to `csgo.exe` and start the game with `csgo-patched-launcher.exe`. `INSTALL.txt` in the zip has the details.
 
 To skip the questions: `download-game.ps1 -Version 2020 -Path D:\csgo-2020 -Username <steam name>`
 
@@ -156,3 +160,4 @@ Downloads: [Metamod:Source](https://mms.alliedmods.net/mmsdrop/) and [SourceMod]
 - [HvH.gg](https://hvh.gg)
 - [DepotDownloader](https://github.com/SteamRE/DepotDownloader)
 - [SteamDB](https://steamdb.info/)
+- [CELT voice RCE report and patch](https://hackvshack.net/threads/legacy-cs-go-voice-rce-windows-linux-macos-patch-fix.15414/)

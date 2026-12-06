@@ -125,8 +125,8 @@ rem → build\windows\legacyfix_mm\windows-x86\legacyfix_mm.dll
 The build is **not** committed to the repository. The
 [`Build patcher`](../../.github/workflows/build-patcher.yml) workflow builds the
 Linux `.so` and Windows `.dll` and attaches them, with `legacyfix.vdf`, to the
-GitHub release of each version tag (e.g. `git tag v1.3.0 && git push origin
-v1.3.0`). It can also be run manually to build and keep the artifacts on the run
+GitHub release of each version tag (e.g. `git tag v1.4.0 && git push origin
+v1.4.0`). It can also be run manually to build and keep the artifacts on the run
 without a release.
 
 ## Verification status

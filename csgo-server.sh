@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs and runs dedicated servers of an old CS:GO build on Linux (64 bit, the server itself is 32 bit).
 #
-#   ./csgo-server.sh install [2020|2019|2018|2016] [folder]   download the server
+#   ./csgo-server.sh install [2023|2020|2019|2018|2016] [folder]   download the server
 #   ./csgo-server.sh start | stop | restart              the server runs in a tmux session
 #   ./csgo-server.sh console                             open the server console (leave it with Ctrl+b, then d)
 #   ./csgo-server.sh status                              installed version, folder, running or not

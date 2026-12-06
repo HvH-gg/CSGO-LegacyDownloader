@@ -4,7 +4,7 @@
 # by DepotDownloader itself, this script never sees them. Everything comes from Steam's own servers.
 #
 # Run: right click, "Run with PowerShell", or
-#   powershell -ExecutionPolicy Bypass -File download-game.ps1 [-Version 2020|2019|2018|2016] [-Path <folder>] [-Username <steam name>]
+#   powershell -ExecutionPolicy Bypass -File download-game.ps1 [-Version 2023|2020|2019|2018|2016] [-Path <folder>] [-Username <steam name>]
 param(
     [string]$Version,
     [string]$Path,
