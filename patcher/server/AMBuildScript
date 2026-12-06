@@ -107,6 +107,14 @@ for sdk_target in SdkHelpers.sdk_targets:
   SdkHelpers.configureCxx(builder, binary, sdk)
   if binary.compiler.target.platform == 'linux':
     binary.sources += [os.path.join(mms_root, 'third_party', 'amtl', 'compat', 'stdcxx.cpp')]
-    binary.compiler.linkflags = [flag for flag in binary.compiler.linkflags if flag != '-lstdc++'] + ['-static-libstdc++']
+    # No libvstdlib.so: the plugin needs nothing from it, and the SDK's stub of it
+    # exports operator new/delete, so linking it binds them there instead of to the
+    # static libstdc++. Older servers' real libvstdlib.so (e.g. 2018) has no such
+    # exports, and the plugin then fails to load with "undefined symbol: _ZdlPv".
+    binary.compiler.linkflags = [flag for flag in binary.compiler.linkflags
+                                 if flag not in ('-lstdc++', 'libvstdlib.so')] + ['-static-libstdc++']
+    # Again after the SDK archives (postlink), so their dlopen/pthread uses bind to
+    # versioned glibc symbols instead of staying unresolved.
+    binary.compiler.postlink += ['-lpthread', '-ldl']
   binary.sources += plugin_sources
   builder.Add(binary)
