@@ -1,19 +1,43 @@
 #include "patch/registry.h"
 
+#include "patches/listenevents_mask_count.h"
+#include "sys/log.h"
+
+// The client-only fixes are not part of the dedicated-server plugin build
+// (LEGACYFIX_SERVER_PLUGIN). They target the Windows client; _WIN32 alone can't
+// tell the Windows plugin build apart from the Windows client build.
+#if !defined(LEGACYFIX_SERVER_PLUGIN)
 #include "patches/challenge_key_overflow.h"
+#include "patches/classinfo_negative_index.h"
+#include "patches/decalprecache_count_clamp.h"
 #include "patches/mdl_studiohdr2_oob.h"
 #include "patches/splitscreen_slot_oob.h"
-#include "sys/log.h"
+#endif
 
 namespace csgopatch {
 
 PatchRegistry PatchRegistry::with_builtin_patches() {
     PatchRegistry registry;
-    // Server -> client remote code execution fixes. Add new patches here; the
-    // apply loop and reporting pick them up automatically.
+#if !defined(LEGACYFIX_SERVER_PLUGIN)
+    // Client-side fixes: server -> client (and relayed client -> client) remote
+    // code execution. Add new patches here; the apply loop and reporting pick
+    // them up automatically. These target the Windows client only.
     registry.add(make_challenge_key_overflow_patch());
     registry.add(make_splitscreen_slot_oob_patch());
     registry.add(make_mdl_studiohdr2_oob_patch());
+    registry.add(make_classinfo_negative_index_patch());
+    registry.add(make_decalprecache_count_clamp_patch());
+    // Also covers a listen server hosted from inside the client's engine.
+    registry.add(make_listenevents_mask_count_patch());
+#endif
+    return registry;
+}
+
+PatchRegistry PatchRegistry::with_server_patches() {
+    PatchRegistry registry;
+    // Fixes for bugs parsed by the server process (a malicious or relayed client
+    // -> server message). Shipped in the dedicated-server plugin.
+    registry.add(make_listenevents_mask_count_patch());
     return registry;
 }
 

@@ -1,0 +1,112 @@
+# vim: set sts=2 ts=8 sw=2 tw=99 et ft=python:
+# Builds the CS:GO legacy vuln-patch Metamod:Source plugin (legacyfix_mm) against
+# hl2sdk-csgo for the platform AMBuild runs on: Win32 with MSVC, Linux x86 with
+# gcc/clang -m32. Compiler setup follows Metamod:Source 1.12's own AMBuildScript;
+# the SDK side (include paths, defines) comes from its hl2sdk-manifests.
+#
+# The plugin is a thin ISmmPlugin wrapper around the shared patcher sources under
+# ../client/src, so no SDK import libraries are needed: the plugin calls into the
+# engine image only through its own signature/RTTI scans, not through SDK symbols.
+import os
+
+mms_root = os.path.abspath(builder.options.mms_path)
+SdkHelpers = builder.Eval(os.path.join(mms_root, 'hl2sdk-manifests', 'SdkHelpers.ambuild'), { 'Project': 'metamod' })
+
+# Shared patcher sources (the same code the client injector uses) plus the plugin
+# entry point. proc_maps.cpp compiles to nothing on Windows; the client-only
+# patches are left out of the server registry build by #ifdef in registry.cpp.
+client_src = os.path.abspath(os.path.join(builder.sourcePath, '..', 'client', 'src'))
+server_src = os.path.abspath(os.path.join(builder.sourcePath, 'src'))
+
+plugin_sources = [
+  os.path.join(client_src, 'scan', 'pattern.cpp'),
+  os.path.join(client_src, 'sys', 'module.cpp'),
+  os.path.join(client_src, 'sys', 'memory.cpp'),
+  os.path.join(client_src, 'sys', 'log.cpp'),
+  os.path.join(client_src, 'sys', 'rtti.cpp'),
+  os.path.join(client_src, 'sys', 'proc_maps.cpp'),
+  os.path.join(client_src, 'patch', 'registry.cpp'),
+  os.path.join(client_src, 'patches', 'listenevents_mask_count.cpp'),
+  os.path.join(server_src, 'plugin.cpp'),
+]
+
+def configure_cxx(cxx):
+  # Marks this as the dedicated-server plugin build so registry.cpp leaves out the
+  # client-only patch factories (which aren't part of plugin_sources). Set on every
+  # platform: _WIN32 can't tell the Windows plugin from the Windows client.
+  cxx.defines += ['LEGACYFIX_SERVER_PLUGIN']
+  if cxx.behavior == 'gcc':
+    cxx.defines += ['stricmp=strcasecmp', '_stricmp=strcasecmp', '_snprintf=snprintf', '_vsnprintf=vsnprintf', 'HAVE_STDINT_H', 'GNUC']
+    cxx.cflags += ['-pipe', '-fno-strict-aliasing', '-Wall', '-Wno-unused', '-Wno-switch', '-Wno-unknown-pragmas', '-Wno-sign-compare',
+                   '-msse', '-fPIC', '-fvisibility=hidden']
+    cxx.cxxflags += ['-std=c++17', '-fno-rtti', '-fno-threadsafe-statics', '-fvisibility-inlines-hidden', '-Wno-non-virtual-dtor',
+                     '-Wno-overloaded-virtual', '-Wno-register', '-Wno-delete-non-virtual-dtor']
+    if cxx.family == 'gcc':
+      cxx.cflags += ['-mfpmath=sse']
+    if cxx.family == 'clang':
+      cxx.cxxflags += ['-Wno-implicit-exception-spec-mismatch', '-Wno-expansion-to-defined', '-Wno-inconsistent-missing-override']
+  elif cxx.like('msvc'):
+    cxx.cflags += ['/MTd' if builder.options.debug == '1' else '/MT', '/W3', '/Zi', '/EHsc']
+    cxx.cxxflags += ['/TP', '/std:c++17']
+    cxx.defines += ['_CRT_SECURE_NO_DEPRECATE', '_CRT_SECURE_NO_WARNINGS', '_CRT_NONSTDC_NO_DEPRECATE']
+    if builder.options.debug == '1':
+      cxx.linkflags += ['/NODEFAULTLIB:libcmt']
+    cxx.linkflags += ['kernel32.lib', 'user32.lib', 'advapi32.lib']
+
+  if builder.options.opt == '1':
+    cxx.defines += ['NDEBUG']
+    if cxx.behavior == 'gcc':
+      cxx.cflags += ['-O2']
+    elif cxx.behavior == 'msvc':
+      cxx.cflags += ['/Ox', '/Zo']
+      # Note: no /OPT:ICF here. The Windows client injector relies on MSVC folding
+      # identical template parsers, but this plugin has a single target, so folding
+      # is harmless; left off to keep the shipped code close to what was reversed.
+      cxx.linkflags += ['/OPT:REF']
+  if builder.options.debug == '1':
+    cxx.defines += ['DEBUG', '_DEBUG']
+    if cxx.behavior == 'gcc':
+      cxx.cflags += ['-g3']
+    elif cxx.behavior == 'msvc':
+      cxx.cflags += ['/Od', '/RTC1']
+  cxx.cflags += ['-fno-omit-frame-pointer'] if cxx.behavior == 'gcc' else ['/Oy-']
+
+  if cxx.target.platform == 'linux':
+    cxx.defines += ['LINUX', '_LINUX', 'POSIX', '_FILE_OFFSET_BITS=64']
+    cxx.linkflags += ['-static-libgcc'] if cxx.family == 'gcc' else ['-lgcc_eh']
+    cxx.linkflags += ['-static-libstdc++', '-lpthread', '-ldl']
+  elif cxx.target.platform == 'windows':
+    cxx.defines += ['WIN32', '_WINDOWS']
+
+  cxx.includes += [
+    client_src,
+    server_src,
+    os.path.join(mms_root, 'core'),
+    os.path.join(mms_root, 'core', 'sourcehook'),
+    os.path.join(mms_root, 'public'),
+    os.path.join(mms_root, 'third_party', 'amtl'),
+  ]
+
+targets = []
+for arch in builder.options.targets.split(','):
+  cxx = builder.DetectCxx(target_arch = arch)
+  configure_cxx(cxx)
+  targets.append(cxx)
+
+SdkHelpers.find_sdk_path = lambda name: os.path.join(os.path.abspath(builder.options.hl2sdk_root), 'hl2sdk-' + name) \
+  if os.path.isdir(os.path.join(builder.options.hl2sdk_root, 'hl2sdk-' + name)) else None
+SdkHelpers.findSdks(builder, targets, ['csgo'])
+
+for sdk_target in SdkHelpers.sdk_targets:
+  sdk, cxx = sdk_target.sdk, sdk_target.cxx
+  binary = cxx.Library('legacyfix_mm')
+  if binary.compiler.like('msvc'):
+    binary.compiler.linkflags += ['/SUBSYSTEM:WINDOWS']
+  for other in SdkHelpers.sdk_manifests:
+    binary.compiler.defines += ['SE_{}={}'.format(other['define'], other['code'])]
+  SdkHelpers.configureCxx(builder, binary, sdk)
+  if binary.compiler.target.platform == 'linux':
+    binary.sources += [os.path.join(mms_root, 'third_party', 'amtl', 'compat', 'stdcxx.cpp')]
+    binary.compiler.linkflags = [flag for flag in binary.compiler.linkflags if flag != '-lstdc++'] + ['-static-libstdc++']
+  binary.sources += plugin_sources
+  builder.Add(binary)

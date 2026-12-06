@@ -48,3 +48,110 @@ jobs:
           files: |
             dist/csgo-patcher.dll
             dist/csgo-patched-launcher.exe
+
+  # ---------------------------------------------------------------------------
+  # Server plugin: the same runtime fixes as a Metamod:Source plugin for existing
+  # dedicated servers (Linux .so + Windows .dll), built with AMBuild against
+  # hl2sdk-csgo / Metamod:Source 1.12.
+  # ---------------------------------------------------------------------------
+  server-linux:
+    runs-on: ubuntu-latest
+    # Built in Ubuntu 18.04 (patcher/server/docker/Dockerfile) so the plugin needs no newer
+    # glibc than 2.27 and loads on older server distributions. Only the build runs in Docker;
+    # the actions' Node runs on the runner (18.04 has too old a glibc for it).
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the dependencies
+        run: bash patcher/server/fetch-deps.sh
+
+      - name: Build the toolchain image
+        run: docker build -t legacyfix-csgo-build:bionic -f patcher/server/docker/Dockerfile patcher/server
+
+      - name: Build (x86, optimized)
+        run: |
+          mkdir -p patcher/server/build/linux
+          docker run --rm -v "$PWD/patcher:/src" -w /src/server/build/linux legacyfix-csgo-build:bionic \
+            sh -c 'python3 ../../configure.py --enable-optimize && ambuild'
+
+      - name: Collect
+        run: |
+          mkdir -p dist-server
+          cp patcher/server/build/linux/legacyfix_mm/linux-x86/legacyfix_mm.so dist-server/
+          cp patcher/server/legacyfix.vdf dist-server/
+          # Ready-to-extract bundle: unzip into the server's csgo/ folder.
+          mkdir -p pkg/addons/legacyfix/bin pkg/addons/metamod
+          cp patcher/server/build/linux/legacyfix_mm/linux-x86/legacyfix_mm.so pkg/addons/legacyfix/bin/
+          cp patcher/server/legacyfix.vdf pkg/addons/metamod/
+          (cd pkg && zip -r ../dist-server/legacyfix-plugin-linux.zip addons)
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacyfix-plugin-linux
+          path: dist-server/*
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-server/legacyfix_mm.so
+            dist-server/legacyfix.vdf
+            dist-server/legacyfix-plugin-linux.zip
+
+  server-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the dependencies
+        shell: bash
+        run: bash patcher/server/fetch-deps.sh
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up MSVC (x86)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Build (x86, optimized)
+        shell: pwsh
+        run: |
+          python -m pip install ./patcher/server/deps/ambuild
+          New-Item -ItemType Directory -Force patcher/server/build/windows | Out-Null
+          Set-Location patcher/server/build/windows
+          python ../../configure.py --enable-optimize
+          if ($LASTEXITCODE -ne 0) { throw 'Configure failed' }
+          ambuild
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+
+      - name: Collect
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist-server | Out-Null
+          Copy-Item patcher/server/build/windows/legacyfix_mm/windows-x86/legacyfix_mm.dll dist-server/
+          Copy-Item patcher/server/legacyfix.vdf dist-server/
+          # Ready-to-extract bundle: unzip into the server's csgo/ folder.
+          New-Item -ItemType Directory -Force pkg/addons/legacyfix/bin, pkg/addons/metamod | Out-Null
+          Copy-Item patcher/server/build/windows/legacyfix_mm/windows-x86/legacyfix_mm.dll pkg/addons/legacyfix/bin/
+          Copy-Item patcher/server/legacyfix.vdf pkg/addons/metamod/
+          Compress-Archive -Path pkg/addons -DestinationPath dist-server/legacyfix-plugin-windows.zip -Force
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacyfix-plugin-windows
+          path: dist-server/*
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-server/legacyfix_mm.dll
+            dist-server/legacyfix-plugin-windows.zip

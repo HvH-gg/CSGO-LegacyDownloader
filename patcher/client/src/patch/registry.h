@@ -24,8 +24,11 @@ struct ApplySummary {
 /// Owns the set of known patches and applies them in registration order.
 class PatchRegistry {
 public:
-    /// Builds a registry populated with every patch known for this platform.
+    /// Builds a registry with the client-side patches (injected into the game).
     static PatchRegistry with_builtin_patches();
+
+    /// Builds a registry with the server-side patches (dedicated-server plugin).
+    static PatchRegistry with_server_patches();
 
     void add(std::unique_ptr<IPatch> patch);
 

@@ -1,0 +1,5 @@
+"Metamod Plugin"
+{
+	"alias"		"legacyfix"
+	"file"		"addons/legacyfix/bin/legacyfix_mm"
+}

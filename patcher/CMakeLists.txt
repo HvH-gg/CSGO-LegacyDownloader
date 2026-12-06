@@ -22,10 +22,14 @@ add_library(csgo-patcher SHARED
     client/src/sys/module.cpp
     client/src/sys/memory.cpp
     client/src/sys/log.cpp
+    client/src/sys/rtti.cpp
     client/src/patch/registry.cpp
     client/src/patches/challenge_key_overflow.cpp
     client/src/patches/splitscreen_slot_oob.cpp
     client/src/patches/mdl_studiohdr2_oob.cpp
+    client/src/patches/classinfo_negative_index.cpp
+    client/src/patches/decalprecache_count_clamp.cpp
+    client/src/patches/listenevents_mask_count.cpp
     client/src/dllmain.cpp
 )
 target_include_directories(csgo-patcher PRIVATE client/src)
