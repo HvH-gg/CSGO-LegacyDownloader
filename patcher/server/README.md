@@ -52,7 +52,7 @@ client untouched; neither adds code on a hot path.
 - **Not CS2.** CS2 is a different engine (Source 2) and needs Metamod:Source 2.x;
   this plugin will not load there, and the message/parser it targets does not
   exist in that form.
-- Requires **Metamod:Source 1.11+** installed on the server.
+- Requires **Metamod:Source 1.10+** installed on the server.
 
 ## Install (from a release)
 

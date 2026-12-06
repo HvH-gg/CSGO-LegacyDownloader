@@ -113,8 +113,10 @@ for sdk_target in SdkHelpers.sdk_targets:
     # exports, and the plugin then fails to load with "undefined symbol: _ZdlPv".
     binary.compiler.linkflags = [flag for flag in binary.compiler.linkflags
                                  if flag not in ('-lstdc++', 'libvstdlib.so')] + ['-static-libstdc++']
-    # Again after the SDK archives (postlink), so their dlopen/pthread uses bind to
-    # versioned glibc symbols instead of staying unresolved.
-    binary.compiler.postlink += ['-lpthread', '-ldl']
+    # Again after the SDK archives (postlink): only tier1_i486.a uses tier0's Msg/
+    # Warning and glibc's dlopen, and with the toolchain's default --as-needed a
+    # library named before them is dropped. Without libtier0.so in NEEDED the plugin
+    # fails to load with "undefined symbol: Warning".
+    binary.compiler.postlink += ['libtier0.so', '-lpthread', '-ldl']
   binary.sources += plugin_sources
   builder.Add(binary)
