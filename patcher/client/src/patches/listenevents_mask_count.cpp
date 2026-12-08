@@ -48,8 +48,21 @@ bool within(const CodeSpan& image, const void* p, std::size_t len) {
 //  engine.dll is a single function shared by many message vtables — it cannot be
 //  edited in place without touching every message. Instead the ListenEvents
 //  message's own vtable slot is redirected to a guard that runs the real parser
-//  and then caps the decoded word count at 16 (stored at object + 12 in the MSVC
-//  layout), so the later copy stays inside the 16-word vector.
+//  and then caps the decoded word count at 16, so the later copy stays inside
+//  the 16-word vector.
+//
+//  Object layout seen through the INetMessage vtable (the `this` the parser
+//  receives; the shared parser itself does `add ecx, 4` before parsing):
+//      +0x00  INetMessage vptr
+//      +0x04  CCLCMsg_ListenEvents (protobuf base) vptr
+//      +0x08  _unknown_fields_
+//      +0x0C  event_mask_.elements_      (uint32*)
+//      +0x10  event_mask_.current_size_  (int)   <- the count we clamp
+//      +0x14  event_mask_.total_size_    (int)
+//  Confirmed on the 1.38.8.1 (2023) engine.dll: the protobuf base's Clear()
+//  zeroes [proto+0x0C] and SerializeWithCachedSizes() loops i < [proto+0x0C]
+//  over [[proto+0x08] + i*4]. Clamping +0x0C instead overwrites the elements_
+//  pointer with 16 and crashes the server on the first real client connect.
 // ---------------------------------------------------------------------------
 
 // MSVC RTTI type-descriptor name of the message's CNetMessagePB base.
@@ -57,7 +70,8 @@ constexpr char kVtableTypeName[] =
     ".?AV?$CNetMessagePB@$0M@VCCLCMsg_ListenEvents@@$0A@$00@@";
 
 constexpr std::size_t kReadFromBufferSlot = 4;   // vtable byte offset 16 (MSVC order)
-constexpr std::size_t kCountFieldOffset   = 12;  // RepeatedField current_size (MSVC layout)
+constexpr std::size_t kCountFieldOffset   = 16;  // event_mask_.current_size_ (see layout above)
+constexpr std::size_t kTotalSizeOffset    = 20;  // event_mask_.total_size_
 
 // Prologue of the shared protobuf ReadFromBuffer, identical on every shipped
 // build; verified in the target slot before the swap.
@@ -70,9 +84,13 @@ ReadFromBufferFn g_original_parser = nullptr;
 int __fastcall read_from_buffer_guard(void* self, void* /*edx*/, void* buffer) {
     const int parsed_ok = g_original_parser(self, buffer);
     if (parsed_ok) {
-        auto* count = reinterpret_cast<std::int32_t*>(
-            reinterpret_cast<std::uint8_t*>(self) + kCountFieldOffset);
-        if (*count > kMaxEventMaskWords) *count = kMaxEventMaskWords;
+        auto* base = reinterpret_cast<std::uint8_t*>(self);
+        auto* count = reinterpret_cast<std::int32_t*>(base + kCountFieldOffset);
+        const auto total = *reinterpret_cast<const std::int32_t*>(base + kTotalSizeOffset);
+        // Only touch a field that looks like a RepeatedField size
+        // (0 <= current_size <= total_size), so a layout mismatch can never
+        // corrupt an unrelated member such as a pointer.
+        if (*count > kMaxEventMaskWords && *count <= total) *count = kMaxEventMaskWords;
     }
     return parsed_ok;
 }
