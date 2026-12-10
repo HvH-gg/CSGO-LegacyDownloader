@@ -9,10 +9,16 @@ namespace csgopatch {
 
 /// Summary of an apply_all run, for the caller and the log.
 struct ApplySummary {
+    struct Outcome {
+        std::string id;
+        ApplyStatus status;
+    };
+
     int applied = 0;
     int already = 0;
     int not_applicable = 0;
     int failed = 0;
+    std::vector<Outcome> outcomes;
 
     [[nodiscard]] int total() const noexcept {
         return applied + already + not_applicable + failed;

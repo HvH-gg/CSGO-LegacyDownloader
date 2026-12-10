@@ -53,6 +53,7 @@ ApplySummary PatchRegistry::apply_all() {
         ApplyResult result = patch->apply();
         const char* id = patch->id().data();
         const char* detail = result.detail.c_str();
+        summary.outcomes.push_back({std::string(patch->id()), result.status});
         switch (result.status) {
             case ApplyStatus::Applied:
                 ++summary.applied;
