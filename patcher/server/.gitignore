@@ -1,5 +1,0 @@
-# Fetched build dependencies (populated by fetch-deps.sh) and build output.
-deps/
-build/
-# Local Python venv used for AMBuild on Windows.
-.venv/

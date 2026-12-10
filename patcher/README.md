@@ -93,12 +93,11 @@ which keeps the fixed code in memory for the whole session.
 
 ## Server plugin
 
-The same patcher also ships as a **Metamod:Source plugin** (`legacyfix`) for
-existing CS:GO legacy **dedicated servers**, so an already-running server is
-protected in place without re-downloading or swapping its binaries. It installs
-and runs on its own — server operators who only want the plugin can follow its
-standalone guide, [`server/README.md`](server/README.md). It carries the one
-server-side fix:
+The standalone [LegacyFix plugin](https://github.com/HvH-gg/CSGO-LegacyFix)
+ships as a **Metamod:Source plugin** for existing CS:GO legacy **dedicated
+servers**. Its source is pinned here as a Git submodule under `server/`, and
+the downloader's releases include its Linux and Windows ZIPs. Server operators
+can install it without the downloader. Its parser fix is:
 
 | ID | Vulnerability | Direction | Status |
 |---|---|---|---|
@@ -123,7 +122,8 @@ limit can reject valid unpacked or mixed encodings with at most 16 words.
 ### Building and installing the plugin
 
 Built with AMBuild against `hl2sdk-csgo` / Metamod:Source 1.12 (both platforms,
-x86). From `patcher/server`:
+x86). Run `git submodule update --init patcher/server` from the downloader root,
+then from `patcher/server`:
 
 ```bash
 ./fetch-deps.sh                       # hl2sdk-csgo, mmsource-1.12, ambuild into deps/
@@ -259,6 +259,6 @@ server/
   legacyfix.vdf         Metamod plugin manifest
 ```
 
-The client patcher (CMake, Windows) and the server plugin (AMBuild, both
-platforms) share the `client/src` patch code; the server build compiles only the
-sources its one patch needs.
+The client patcher (CMake, Windows) and the LegacyFix server plugin (AMBuild,
+both platforms) build independently. The server source lives in the pinned
+`patcher/server` submodule.

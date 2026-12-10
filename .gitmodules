@@ -1,0 +1,3 @@
+[submodule "patcher/server"]
+	path = patcher/server
+	url = https://github.com/HvH-gg/CSGO-LegacyFix.git

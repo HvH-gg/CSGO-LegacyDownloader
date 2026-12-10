@@ -1,10 +1,7 @@
 name: Build patcher
 
-# Builds the CS:GO legacy security patcher (32-bit MSVC) and attaches the two
-# runtime artifacts to the GitHub release of each version tag, where
-# download-game.ps1 fetches them from. Push a release tag like `v1.2.0` to build
-# and attach them, or run it by hand (workflow_dispatch) to just build and keep
-# the artifacts on the run without a release.
+# Builds the CS:GO legacy security patcher and server plugins. Each platform
+# publishes one ready-to-extract zip, including for workflow_dispatch runs.
 
 on:
   push:
@@ -31,11 +28,9 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item patcher/build/Release/csgo-patcher.dll          dist/
-          Copy-Item patcher/build/Release/csgo-patched-launcher.exe dist/
           # Patch-only bundle for game folders installed without download-game.ps1.
           New-Item -ItemType Directory -Force pkg-client | Out-Null
-          Copy-Item dist/csgo-patcher.dll, dist/csgo-patched-launcher.exe, patcher/client/INSTALL.txt pkg-client/
+          Copy-Item patcher/build/Release/csgo-patcher.dll, patcher/build/Release/csgo-patched-launcher.exe, patcher/client/INSTALL.txt pkg-client/
           Compress-Archive -Path pkg-client/* -DestinationPath dist/csgo-patcher.zip -Force
           Get-ChildItem dist
 
@@ -43,16 +38,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: csgo-patcher
-          path: dist/*
+          path: dist/*.zip
 
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            dist/csgo-patcher.dll
-            dist/csgo-patched-launcher.exe
-            dist/csgo-patcher.zip
+          files: dist/csgo-patcher.zip
 
   # ---------------------------------------------------------------------------
   # Server plugin: the same runtime fixes as a Metamod:Source plugin for existing
@@ -66,6 +58,8 @@ jobs:
     # the actions' Node runs on the runner (18.04 has too old a glibc for it).
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Fetch the dependencies
         run: bash patcher/server/fetch-deps.sh
@@ -82,11 +76,10 @@ jobs:
       - name: Collect
         run: |
           mkdir -p dist-server
-          cp patcher/server/build/linux/legacyfix_mm/linux-x86/legacyfix_mm.so dist-server/
-          cp patcher/server/legacyfix.vdf dist-server/
           # Ready-to-extract bundle: unzip into the server's csgo/ folder.
           mkdir -p pkg/addons/legacyfix/bin pkg/addons/metamod
           cp patcher/server/build/linux/legacyfix_mm/linux-x86/legacyfix_mm.so pkg/addons/legacyfix/bin/
+          cp patcher/server/legacyfix.cfg pkg/addons/legacyfix/
           cp patcher/server/legacyfix.vdf pkg/addons/metamod/
           (cd pkg && zip -r ../dist-server/legacyfix-plugin-linux.zip addons)
 
@@ -94,21 +87,20 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: legacyfix-plugin-linux
-          path: dist-server/*
+          path: dist-server/*.zip
 
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            dist-server/legacyfix_mm.so
-            dist-server/legacyfix.vdf
-            dist-server/legacyfix-plugin-linux.zip
+          files: dist-server/legacyfix-plugin-linux.zip
 
   server-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Fetch the dependencies
         shell: bash
@@ -139,11 +131,10 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist-server | Out-Null
-          Copy-Item patcher/server/build/windows/legacyfix_mm/windows-x86/legacyfix_mm.dll dist-server/
-          Copy-Item patcher/server/legacyfix.vdf dist-server/
           # Ready-to-extract bundle: unzip into the server's csgo/ folder.
           New-Item -ItemType Directory -Force pkg/addons/legacyfix/bin, pkg/addons/metamod | Out-Null
           Copy-Item patcher/server/build/windows/legacyfix_mm/windows-x86/legacyfix_mm.dll pkg/addons/legacyfix/bin/
+          Copy-Item patcher/server/legacyfix.cfg pkg/addons/legacyfix/
           Copy-Item patcher/server/legacyfix.vdf pkg/addons/metamod/
           Compress-Archive -Path pkg/addons -DestinationPath dist-server/legacyfix-plugin-windows.zip -Force
 
@@ -151,12 +142,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: legacyfix-plugin-windows
-          path: dist-server/*
+          path: dist-server/*.zip
 
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            dist-server/legacyfix_mm.dll
-            dist-server/legacyfix-plugin-windows.zip
+          files: dist-server/legacyfix-plugin-windows.zip
