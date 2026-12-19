@@ -21,6 +21,14 @@ Original game files are never modified on disk — all fixes are applied in memo
 | `decalprecache-count-clamp` | `decalprecache` string-table count (`CNetworkStringTable::GetNumStrings`) is unbounded, but the client decal array it indexes is a fixed 512 entries → a table with more than 512 entries writes out of bounds from a malicious server. | server → client | **Implemented, signature-validated against the 2016 / 2018 / 2019 / 2020 `engine.dll`.** |
 | `celt-version-negative-index` | The CELT voice codec (`vaudio_celt.dll`) uses the `svc_VoiceInit` version as an index into its mode table, bounded with a **signed** `version < 4` only → a negative version reads a mode entry from before the table, and its frame size drives a stack overflow in the client (community report: ivg, kinija, mad, wizardballs). | server → client | **Implemented, signature-validated and load-tested against the 2016 / 2018 / 2019 / 2020 / 2023 `vaudio_celt.dll`.** |
 
+### Compatibility fix
+
+Not a security fix: it keeps the old builds playable.
+
+| ID | Problem | Status |
+|---|---|---|
+| `gc-unsupported-client-logon` | Valve's game coordinator answers a legacy client's logon with `ClientLogonFatalError` code 4 (unsupported client). The 2023 client shows a "CS:GO Legacy Version" notice for it; the 2016 / 2018 / 2019 / 2020 clients don't know the code and show "Account Error: Your game launch configuration doesn't match your account configuration", whose OK button quits the game. | **Implemented, signature-validated against the 2016 / 2018 / 2019 / 2020 `client.dll` and the 2019 / 2020 `client_panorama.dll`; not applicable on 2023. Not yet tested in a live game.** |
+
 ### Deliberately deferred
 
 - **Fragment-reassembly info-leak** (`CNetChan::ReadSubChannelData` /
@@ -90,6 +98,21 @@ unaffected. The engine maps `vaudio_celt.dll` only when a server sends
 `svc_VoiceInit` and may unload it again, so the patcher loads it from the
 engine's `bin` folder itself (the engine later gets the same module) and pins it,
 which keeps the fixed code in memory for the whole session.
+
+## How the game coordinator fix works
+
+The client's job for `k_EMsgGCCStrike15_v2_ClientLogonFatalError` parses the
+message, logs it (`ClientLogonFatalError( %u ): %s`) and copies it into a global
+that the main menu reads to show the popup. The patch finds that job through its
+one reference to the log string, reads the errorcode field offset from the push
+right before it (`0x10`, `0x0C` on 2016), and redirects the following
+`MergeFrom` call to a guard. For code 4 the guard returns without copying, so the
+global stays empty and no popup appears; every other code is copied as before.
+The game then runs without the game coordinator: inventory, loadout and
+matchmaking are unavailable, community servers work. The client dll is mapped
+after `engine.dll`, so this patch waits for `client.dll` or
+`client_panorama.dll` and runs last. A build that knows the code
+(`UnsupportedClientLogon` in the dll, the 2023 client) is left untouched.
 
 ## Server plugin
 
@@ -177,6 +200,13 @@ All four shipped builds (2016 / 2018 / 2019 / 2020) are validated:
   applies, the engine-style `LoadLibraryEx` returns the same handle, the module stays
   mapped after repeated `FreeLibrary`, and the byte reads `jae`. On the community's
   already-patched DLL it reports `AlreadyApplied`.
+- `gc-unsupported-client-logon`: the log string and its single `push` reference,
+  the `push dword ptr [ecx+disp8]` errorcode push before it and the
+  `Clear` + `MergeFrom` sequence after it are found in the 2016 / 2018 / 2019 /
+  2020 `client.dll` and the 2019 / 2020 `client_panorama.dll`; `MergeFrom` is
+  `__thiscall` with one argument (`ret 4`) in each. The 2023 `client.dll` has
+  `UnsupportedClientLogon` and is skipped. The guard is unit-tested (codes 0–5
+  and 1000, both field offsets, stack balance). Not yet tested in a live game.
 - `listenevents-mask-count` (server plugin): the message's parser is located by
   RTTI on both platforms — the MSVC type-descriptor name on Windows, the Itanium
   `type_info` name on Linux — each resolving to **exactly one** message vtable.

@@ -1,6 +1,6 @@
 ![Copyright ev0lve Digital](https://img.shields.io/badge/Copyright-ev0lve%20Digital-blue) ![GitHub License](https://img.shields.io/github/license/HvH-gg/CSGO-LegacyDownloader) ![Issues](https://img.shields.io/github/issues/HvH-gg/CSGO-LegacyDownloader) ![Stars](https://img.shields.io/github/stars/HvH-gg/CSGO-LegacyDownloader)
 
-# [HvH.gg](https://hvh.gg) CSGO Legacy Downloader (1.4.5)
+# [HvH.gg](https://hvh.gg) CSGO Legacy Downloader (1.5.0)
 
 The CSGO Legacy Downloader lets you download and run the old CS:GO builds the legacy HvH scene still plays on. All files come straight from Steam, so no downloads from shady thirdparty sites are required.
 
@@ -13,6 +13,8 @@ The CSGO Legacy Downloader lets you download and run the old CS:GO builds the le
 - Runtime [security patches](patcher/README.md) for these retired builds: a
   client-side patcher (installed automatically) and a standalone
   [Metamod:Source plugin](https://github.com/HvH-gg/CSGO-LegacyFix) for dedicated servers
+- The client patcher also keeps the 2016–2020 builds from quitting with
+  "Account Error" when Valve's game coordinator rejects the legacy client
 
 # Versions
 | Version | Build | Build date |

@@ -11,6 +11,7 @@
 #include "patches/challenge_key_overflow.h"
 #include "patches/classinfo_negative_index.h"
 #include "patches/decalprecache_count_clamp.h"
+#include "patches/gc_unsupported_client_logon.h"
 #include "patches/mdl_studiohdr2_oob.h"
 #include "patches/splitscreen_slot_oob.h"
 #endif
@@ -31,6 +32,9 @@ PatchRegistry PatchRegistry::with_builtin_patches() {
     registry.add(make_celt_version_negative_index_patch());
     // Also covers a listen server hosted from inside the client's engine.
     registry.add(make_listenevents_mask_count_patch());
+    // Not a security fix: keeps the game open when the game coordinator rejects
+    // the legacy client. Last, because it waits for the client dll to load.
+    registry.add(make_gc_unsupported_client_logon_patch());
 #endif
     return registry;
 }

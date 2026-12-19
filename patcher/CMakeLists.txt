@@ -31,6 +31,7 @@ add_library(csgo-patcher SHARED
     client/src/patches/decalprecache_count_clamp.cpp
     client/src/patches/celt_version_negative_index.cpp
     client/src/patches/listenevents_mask_count.cpp
+    client/src/patches/gc_unsupported_client_logon.cpp
     client/src/dllmain.cpp
 )
 target_include_directories(csgo-patcher PRIVATE client/src)
