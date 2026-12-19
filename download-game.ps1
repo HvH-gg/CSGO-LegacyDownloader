@@ -82,6 +82,7 @@ Write-Host "DepotDownloader asks for your password and Steam Guard code now. A s
 foreach ($depot in $chosen.client.depots) {
     $arguments = @("-app", $chosen.client.app, "-depot", $depot.depot, "-manifest", $depot.manifest,
         "-username", $Username, "-remember-password", "-dir", $Path)
+    if ($chosen.client.branch) { $arguments += @("-branch", $chosen.client.branch) }
     if ($FileList) { $arguments += @("-filelist", $FileList) }
     & $depotDownloader @arguments
     if ($LASTEXITCODE -ne 0) {

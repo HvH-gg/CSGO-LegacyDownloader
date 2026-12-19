@@ -1,5 +1,5 @@
 {
-  "comment": "Old CS:GO builds by Steam depot manifest. client: app 730 (needs a Steam account), server: app 740 (anonymous). Manifest ids are text: they do not fit a JSON number.",
+  "comment": "Old CS:GO builds by Steam depot manifest. client: app 730 (needs a Steam account), server: app 740 (anonymous). Manifest ids are text: they do not fit a JSON number. client.branch: the Steam branch the manifest belongs to, when it is not public.",
   "versions": [
     {
       "id": "2023",
@@ -8,6 +8,7 @@
       "versionDate": "Oct 12 2023",
       "client": {
         "app": 730,
+        "branch": "csgo_legacy",
         "depots": [
           { "depot": 731, "manifest": "1224088799001669801" },
           { "depot": 732, "manifest": "6314304446937576250" }
